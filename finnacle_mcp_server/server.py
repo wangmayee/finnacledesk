@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 from mcp.server.fastmcp import Context, FastMCP
 from pydantic import BaseModel, Field
 
+import expense_claims
 import handbook_search
 
 load_dotenv()  # this server runs in its own process, so it loads .env itself
@@ -34,6 +35,11 @@ class SearchHandbookInput(BaseModel):
     question: str = Field(min_length=1, max_length=500)
 
 
+class GetMyExpenseClaimsInput(BaseModel):
+    """The checked input of get_my_expense_claims (which takes no input)."""
+    pass
+
+
 @mcp.tool()
 def search_handbook(
     question: Annotated[str, Field(min_length=1, max_length=500,
@@ -52,3 +58,32 @@ def search_handbook(
 
 
 # Module 3a: add the get_my_expense_claims tool below this line.
+
+
+@mcp.tool()
+def get_my_expense_claims(ctx: Context) -> str:
+    """Get the expense claims of the employee who is asking.
+    
+    This tool takes NO input. It automatically returns the claims of whoever is asking.
+    
+    Returns: a JSON list of the employee's expense claims, newest first (sorted by submitted_on).
+    Each claim has these fields:
+    - claim_id: the claim's ID (e.g., "EXP-0033")
+    - employee_id: who submitted the claim (e.g., "E017")
+    - expense_date: date of the expense, YYYY-MM-DD format (e.g., "2026-12-07")
+    - vendor: who was paid (e.g., "The Bay Leaf")
+    - category: expense type (e.g., "meal", "local_conveyance", "client_entertainment")
+    - amount: cost in rupees, as a number (e.g., 4200)
+    - status: "pending", "approved", or "rejected"
+    - decided_by: who approved/rejected, or empty string if still pending
+    - submitted_on: when the claim was submitted, YYYY-MM-DD format (e.g., "2026-12-08")
+    
+    Returns an empty list if the employee has no claims.
+    """
+    asker = getattr(ctx.request_context.meta, "asker_id", None)
+    if asker is None:
+        raise ValueError("get_my_expense_claims requires an asker_id in request meta")
+    
+    logger.info("get_my_expense_claims called by %s", asker)
+    claims = expense_claims.get_claims_for(asker)
+    return json.dumps(claims, ensure_ascii=False)
