@@ -1,9 +1,0 @@
-@echo off
-echo Running Module 4 tests...
-uv run pytest tests\test_module4.py -v
-echo.
-echo Running all tests...
-uv run pytest
-echo.
-echo Running check.py...
-uv run python check.py
